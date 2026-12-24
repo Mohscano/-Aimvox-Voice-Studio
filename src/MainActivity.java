@@ -31,7 +31,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isRunning = false;
     private boolean isRecording = false;
     private float pitchFactor = 0.78f;
-    private int currentMode = 0; // 0: Mask, 1: Deep, 2: High, 3: Robot
+    private int currentMode = 0;
     private Uri lastSavedUri = null;
     private File lastSavedFile = null;
 
@@ -125,15 +125,14 @@ public class MainActivity extends AppCompatActivity {
             while (isRunning) {
                 int read = recorder.read(inBuf, 0, inBuf.length);
                 if (read > 0) {
-                    // خوارزمية تغيير الطبقة والفلترة الفورية الحقيقية
                     for (int i = 0; i < read; i++) {
                         int srcIdx = (int) (i * pitchFactor) % read;
                         float sample = inBuf[srcIdx];
 
-                        if (currentMode == 0) { // قناع غامض: كتم الترددات العالية + تضخيم
+                        if (currentMode == 0) {
                             lowpassPrev = lowpassPrev + 0.25f * (sample - lowpassPrev);
                             sample = lowpassPrev * 1.4f;
-                        } else if (currentMode == 3) { // روبوت: تضمين ترددي
+                        } else if (currentMode == 3) {
                             sample = (float) (sample * Math.sin(robotPhase));
                             robotPhase += 0.18;
                         }
@@ -161,7 +160,6 @@ public class MainActivity extends AppCompatActivity {
             }
         }).start();
     }
-
     private void stopAudioEngine() {
         isRunning = false;
         isRecording = false;
@@ -219,5 +217,35 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private byte[] createWavHeader(int totalAudioLen, int sampleRate, int channels, int byteRateBits) {
+    private byte[] createWavHeader(int totalAudioLen, int sampleRate, int channels, int bitsPerSample) {
         int totalDataLen = totalAudioLen + 36;
+        int byteRate = sampleRate * channels * bitsPerSample / 8;
+        byte[] header = new byte[44];
+        header[0] = 'R'; header[1] = 'I'; header[2] = 'F'; header[3] = 'F';
+        header[4] = (byte) (totalDataLen & 0xff);
+        header[5] = (byte) ((totalDataLen >> 8) & 0xff);
+        header[6] = (byte) ((totalDataLen >> 16) & 0xff);
+        header[7] = (byte) ((totalDataLen >> 24) & 0xff);
+        header[8] = 'W'; header[9] = 'A'; header[10] = 'V'; header[11] = 'E';
+        header[12] = 'f'; header[13] = 'm'; header[14] = 't'; header[15] = ' ';
+        header[16] = 16; header[17] = 0; header[18] = 0; header[19] = 0;
+        header[20] = 1; header[21] = 0;
+        header[22] = (byte) channels; header[23] = 0;
+        header[24] = (byte) (sampleRate & 0xff);
+        header[25] = (byte) ((sampleRate >> 8) & 0xff);
+        header[26] = (byte) ((sampleRate >> 16) & 0xff);
+        header[27] = (byte) ((sampleRate >> 24) & 0xff);
+        header[28] = (byte) (byteRate & 0xff);
+        header[29] = (byte) ((byteRate >> 8) & 0xff);
+        header[30] = (byte) ((byteRate >> 16) & 0xff);
+        header[31] = (byte) ((byteRate >> 24) & 0xff);
+        header[32] = (byte) (channels * bitsPerSample / 8); header[33] = 0;
+        header[34] = (byte) bitsPerSample; header[35] = 0;
+        header[36] = 'd'; header[37] = 'a'; header[38] = 't'; header[39] = 'a';
+        header[40] = (byte) (totalAudioLen & 0xff);
+        header[41] = (byte) ((totalAudioLen >> 8) & 0xff);
+        header[42] = (byte) ((totalAudioLen >> 16) & 0xff);
+        header[43] = (byte) ((totalAudioLen >> 24) & 0xff);
+        return header;
+    }
+}
