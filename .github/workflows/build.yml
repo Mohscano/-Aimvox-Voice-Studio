@@ -13,7 +13,6 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/aimvox/pro
           mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/values
           cp src/MainActivity.java app/src/main/java/com/aimvox/pro/MainActivity.java
           cp src/activity_main.xml app/src/main/res/layout/activity_main.xml
           cp src/AndroidManifest.xml app/src/main/AndroidManifest.xml
