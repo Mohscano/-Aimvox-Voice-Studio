@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>Aimvox Studio</title>
 <style>
-  body { background: #090d16; color: #f3f4f6; font-family: sans-serif; margin: 0; padding: 15px; text-align: center; }
-  h2 { color: #3b82f6; margin-bottom: 5px; }
-  p { font-size: 12px; color: #9ca3af; margin-top: 0; }
-  .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 15px; margin-bottom: 12px; }
-  button { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 8px; cursor: pointer; }
+  body { background: #090d16; color: #f3f4f6; font-family: sans-serif; margin: 0; padding: 14px; text-align: center; }
+  h2 { color: #3b82f6; margin: 0 0 4px; font-size: 20px; }
+  p { font-size: 12px; color: #9ca3af; margin: 0 0 12px; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  canvas { width: 100%; height: 55px; background: #05080f; border-radius: 8px; display: block; margin-bottom: 10px; }
+  button { width: 100%; padding: 13px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; color: #fff; margin-bottom: 8px; cursor: pointer; }
   .btn-blue { background: #1d4ed8; }
   .btn-red { background: #dc2626; display: none; }
   .btn-green { background: #16a34a; }
+  .btn-purple { background: #7c3aed; display: none; margin-top: 8px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .preset { background: #1f2937; font-size: 13px; padding: 10px; }
+  .preset { background: #1f2937; font-size: 13px; padding: 10px; margin: 0; }
   .preset.active { background: #1d4ed8; }
   label { display: flex; justify-content: space-between; font-size: 13px; margin: 10px 0 4px; }
   input[type=range] { width: 100%; accent-color: #3b82f6; }
@@ -23,14 +25,16 @@
 </head>
 <body>
   <h2>استوديو الصوت المباشر</h2>
-  <p>استخدم سماعة سلكية لتجنب الصدى</p>
+  <p>نسخة متكاملة مع حفظ مباشر في الهاتف</p>
 
   <div class="card">
+    <canvas id="vis"></canvas>
     <button id="startBtn" class="btn-blue">تشغيل الميكروفون المباشر</button>
     <button id="stopBtn" class="btn-red">إيقاف التشغيل</button>
     <button id="muteBtn" class="btn-green" disabled>سماع صوتي: مفعل</button>
-    <button id="recBtn" class="btn-blue" disabled>بدء التسجيل</button>
+    <button id="recBtn" class="btn-blue" disabled>بدء التسجيل (WAV)</button>
     <audio id="player" controls></audio>
+    <button id="saveBtn" class="btn-purple">حفظ الملف في الهاتف (Downloads)</button>
   </div>
 
   <div class="card">
@@ -43,6 +47,8 @@
   </div>
 
   <div class="card">
+    <label><span>طبقة الصوت (Pitch)</span><span id="pVal">0.85</span></label>
+    <input type="range" id="pitch" min="0.7" max="1.3" step="0.05" value="0.85" oninput="upd()">
     <label><span>عمق الصوت (Bass)</span><span id="bVal">8</span></label>
     <input type="range" id="bass" min="-10" max="15" value="8" oninput="upd()">
     <label><span>رنين القناع (Mid)</span><span id="mVal">8</span></label>
@@ -52,32 +58,43 @@
   </div>
 
 <script>
-let ctx, stream, bass, mid, low, gain, rec, chunks = [], muted = false, recording = false;
+let ctx, stream, pitchNode, bass, mid, low, gain, analyser, recNode, buffers = [], recLen = 0, muted = false, recording = false, lastWavBase64 = "";
 
 document.getElementById('startBtn').onclick = async () => {
   stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
   ctx = new AudioContext();
   await ctx.resume();
   const src = ctx.createMediaStreamSource(stream);
+
+  pitchNode = ctx.createScriptProcessor(2048, 1, 1);
+  let phase = 0;
+  pitchNode.onaudioprocess = e => {
+    const inp = e.inputBuffer.getChannelData(0), out = e.outputBuffer.getChannelData(0);
+    const ratio = parseFloat(document.getElementById('pitch').value);
+    for (let i = 0; i < 2048; i++) {
+      out[i] = inp[Math.floor(phase) % 2048] || 0;
+      phase = (phase + ratio) % 2048;
+    }
+  };
+
   bass = ctx.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 200;
   mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 700; mid.Q.value = 3;
   low = ctx.createBiquadFilter(); low.type = 'lowpass';
   gain = ctx.createGain();
-  const dest = ctx.createMediaStreamDestination();
+  analyser = ctx.createAnalyser(); analyser.fftSize = 64;
 
-  src.connect(bass); bass.connect(mid); mid.connect(low);
-  low.connect(gain); gain.connect(ctx.destination);
-  low.connect(dest);
-  upd();
-
-  rec = new MediaRecorder(dest.stream);
-  rec.ondataavailable = e => chunks.push(e.data);
-  rec.onstop = () => {
-    const url = URL.createObjectURL(new Blob(chunks, { type: 'audio/webm' }));
-    chunks = [];
-    const p = document.getElementById('player');
-    p.src = url; p.style.display = 'block';
+  recNode = ctx.createScriptProcessor(4096, 1, 1);
+  recNode.onaudioprocess = e => {
+    if (!recording) return;
+    const d = e.inputBuffer.getChannelData(0);
+    buffers.push(new Float32Array(d));
+    recLen += d.length;
   };
+
+  src.connect(pitchNode); pitchNode.connect(bass); bass.connect(mid); mid.connect(low);
+  low.connect(analyser); low.connect(recNode); recNode.connect(ctx.destination);
+  low.connect(gain); gain.connect(ctx.destination);
+  upd(); drawVis();
 
   document.getElementById('startBtn').style.display = 'none';
   document.getElementById('stopBtn').style.display = 'block';
@@ -86,7 +103,8 @@ document.getElementById('startBtn').onclick = async () => {
 };
 
 document.getElementById('stopBtn').onclick = () => {
-  stream.getTracks().forEach(t => t.stop()); ctx.close();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (ctx) ctx.close();
   document.getElementById('startBtn').style.display = 'block';
   document.getElementById('stopBtn').style.display = 'none';
 };
@@ -97,24 +115,78 @@ document.getElementById('muteBtn').onclick = function() {
 };
 
 document.getElementById('recBtn').onclick = function() {
-  if (!recording) { rec.start(); recording = true; this.innerText = 'إيقاف وحفظ التسجيل'; this.style.background = '#d97706'; }
-  else { rec.stop(); recording = false; this.innerText = 'بدء التسجيل'; this.style.background = '#1d4ed8'; }
+  if (!recording) {
+    buffers = []; recLen = 0; recording = true;
+    document.getElementById('player').style.display = 'none';
+    document.getElementById('saveBtn').style.display = 'none';
+    this.innerText = 'إيقاف وحفظ التسجيل'; this.style.background = '#d97706';
+  } else {
+    recording = false;
+    this.innerText = 'بدء التسجيل (WAV)'; this.style.background = '#1d4ed8';
+    const blob = makeWAV(buffers, recLen, ctx.sampleRate);
+    const p = document.getElementById('player');
+    p.src = URL.createObjectURL(blob); p.style.display = 'block';
+    const reader = new FileReader();
+    reader.onloadend = () => { lastWavBase64 = reader.result.split(',')[1]; document.getElementById('saveBtn').style.display = 'block'; };
+    reader.readAsDataURL(blob);
+  }
 };
 
+document.getElementById('saveBtn').onclick = async () => {
+  const fileName = 'Aimvox_' + Date.now() + '.wav';
+  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+    try {
+      await window.Capacitor.Plugins.Filesystem.writeFile({ path: fileName, data: lastWavBase64, directory: 'DOCUMENTS' });
+      alert('تم حفظ الملف بنجاح في مجلد المستندات (Documents): ' + fileName);
+    } catch (e) { alert('خطأ في الحفظ: ' + e.message); }
+  } else {
+    const a = document.createElement('a');
+    a.href = 'data:audio/wav;base64,' + lastWavBase64;
+    a.download = fileName; a.click();
+  }
+};
+
+function makeWAV(bufs, len, rate) {
+  const ab = new ArrayBuffer(44 + len * 2), v = new DataView(ab);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  ws(36, 'data'); v.setUint32(40, len * 2, true);
+  let off = 44;
+  for (let b of bufs) for (let i = 0; i < b.length; i++) {
+    let s = Math.max(-1, Math.min(1, b[i]));
+    v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true); off += 2;
+  }
+  return new Blob([ab], { type: 'audio/wav' });
+}
+
 function setMode(m, el) {
-  document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
-  el.classList.add('active');
-  const modes = { mask:[8,8,1500], radio:[10,3,6500], cloth:[2,4,1100], walkie:[-10,15,2200] };
-  document.getElementById('bass').value = modes[m][0];
-  document.getElementById('mid').value = modes[m][1];
-  document.getElementById('low').value = modes[m][2];
+  document.querySelectorAll('.preset').forEach(b => b.classList.remove('active')); el.classList.add('active');
+  const modes = { mask:[0.85,8,8,1500], radio:[0.95,10,3,6500], cloth:[0.95,2,4,1100], walkie:[1.0,-10,15,2200] };
+  document.getElementById('pitch').value = modes[m][0]; document.getElementById('bass').value = modes[m][1];
+  document.getElementById('mid').value = modes[m][2]; document.getElementById('low').value = modes[m][3];
   upd();
 }
 
 function upd() {
-  const b = document.getElementById('bass').value, m = document.getElementById('mid').value, l = document.getElementById('low').value;
-  document.getElementById('bVal').innerText = b; document.getElementById('mVal').innerText = m; document.getElementById('lVal').innerText = l;
-  if (bass) { bass.gain.value = b; mid.gain.value = m; low.frequency.value = l; }
+  document.getElementById('pVal').innerText = document.getElementById('pitch').value;
+  document.getElementById('bVal').innerText = document.getElementById('bass').value;
+  document.getElementById('mVal').innerText = document.getElementById('mid').value;
+  document.getElementById('lVal').innerText = document.getElementById('low').value;
+  if (bass) { bass.gain.value = document.getElementById('bass').value; mid.gain.value = document.getElementById('mid').value; low.frequency.value = document.getElementById('low').value; }
+}
+
+function drawVis() {
+  const c = document.getElementById('vis'), g = c.getContext('2d'), arr = new Uint8Array(analyser.frequencyBinCount);
+  function loop() {
+    if (!ctx || ctx.state === 'closed') return;
+    requestAnimationFrame(loop); analyser.getByteFrequencyData(arr);
+    g.fillStyle = '#05080f'; g.fillRect(0, 0, c.width, c.height);
+    let w = (c.width / arr.length) * 2, x = 0;
+    for (let i = 0; i < arr.length; i++) { g.fillStyle = '#3b82f6'; g.fillRect(x, c.height - arr[i]/4, w - 2, arr[i]/4); x += w; }
+  }
+  loop();
 }
 </script>
 </body>
