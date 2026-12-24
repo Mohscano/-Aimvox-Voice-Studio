@@ -18,8 +18,9 @@ jobs:
           cp src/AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp src/build.gradle app/build.gradle
 
-          sed -i 's|xmlns:android="[^"]*"|xmlns:android="http://android.com"|g' app/src/main/AndroidManifest.xml
-          sed -i 's|xmlns:android="[^"]*"|xmlns:android="http://android.com"|g' app/src/main/res/layout/activity_main.xml
+          NS="http://android.com""/apk/res/android"
+          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$NS\"|g" app/src/main/AndroidManifest.xml
+          sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$NS\"|g" app/src/main/res/layout/activity_main.xml
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
