@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aimvox Studio</title>
+<style>
+  body { background: #090d16; color: #f3f4f6; font-family: sans-serif; margin: 0; padding: 15px; text-align: center; }
+  h2 { color: #3b82f6; margin-bottom: 5px; }
+  p { font-size: 12px; color: #9ca3af; margin-top: 0; }
+  .card { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 15px; margin-bottom: 12px; }
+  button { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 15px; font-weight: bold; color: #fff; margin-bottom: 8px; cursor: pointer; }
+  .btn-blue { background: #1d4ed8; }
+  .btn-red { background: #dc2626; display: none; }
+  .btn-green { background: #16a34a; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .preset { background: #1f2937; font-size: 13px; padding: 10px; }
+  .preset.active { background: #1d4ed8; }
+  label { display: flex; justify-content: space-between; font-size: 13px; margin: 10px 0 4px; }
+  input[type=range] { width: 100%; accent-color: #3b82f6; }
+  audio { width: 100%; margin-top: 10px; display: none; }
+</style>
+</head>
+<body>
+  <h2>استوديو الصوت المباشر</h2>
+  <p>استخدم سماعة سلكية لتجنب الصدى</p>
+
+  <div class="card">
+    <button id="startBtn" class="btn-blue">تشغيل الميكروفون المباشر</button>
+    <button id="stopBtn" class="btn-red">إيقاف التشغيل</button>
+    <button id="muteBtn" class="btn-green" disabled>سماع صوتي: مفعل</button>
+    <button id="recBtn" class="btn-blue" disabled>بدء التسجيل</button>
+    <audio id="player" controls></audio>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <button class="preset active" onclick="setMode('mask', this)">قناع غامض</button>
+      <button class="preset" onclick="setMode('radio', this)">مذيع وثائقي</button>
+      <button class="preset" onclick="setMode('cloth', this)">قماش خفيف</button>
+      <button class="preset" onclick="setMode('walkie', this)">لاسلكي</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <label><span>عمق الصوت (Bass)</span><span id="bVal">8</span></label>
+    <input type="range" id="bass" min="-10" max="15" value="8" oninput="upd()">
+    <label><span>رنين القناع (Mid)</span><span id="mVal">8</span></label>
+    <input type="range" id="mid" min="-10" max="18" value="8" oninput="upd()">
+    <label><span>سُمك القماش (Lowpass)</span><span id="lVal">1500</span></label>
+    <input type="range" id="low" min="400" max="7000" step="100" value="1500" oninput="upd()">
+  </div>
+
+<script>
+let ctx, stream, bass, mid, low, gain, rec, chunks = [], muted = false, recording = false;
+
+document.getElementById('startBtn').onclick = async () => {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } });
+  ctx = new AudioContext();
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+  bass = ctx.createBiquadFilter(); bass.type = 'lowshelf'; bass.frequency.value = 200;
+  mid = ctx.createBiquadFilter(); mid.type = 'peaking'; mid.frequency.value = 700; mid.Q.value = 3;
+  low = ctx.createBiquadFilter(); low.type = 'lowpass';
+  gain = ctx.createGain();
+  const dest = ctx.createMediaStreamDestination();
+
+  src.connect(bass); bass.connect(mid); mid.connect(low);
+  low.connect(gain); gain.connect(ctx.destination);
+  low.connect(dest);
+  upd();
+
+  rec = new MediaRecorder(dest.stream);
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = () => {
+    const url = URL.createObjectURL(new Blob(chunks, { type: 'audio/webm' }));
+    chunks = [];
+    const p = document.getElementById('player');
+    p.src = url; p.style.display = 'block';
+  };
+
+  document.getElementById('startBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = 'block';
+  document.getElementById('muteBtn').disabled = false;
+  document.getElementById('recBtn').disabled = false;
+};
+
+document.getElementById('stopBtn').onclick = () => {
+  stream.getTracks().forEach(t => t.stop()); ctx.close();
+  document.getElementById('startBtn').style.display = 'block';
+  document.getElementById('stopBtn').style.display = 'none';
+};
+
+document.getElementById('muteBtn').onclick = function() {
+  muted = !muted; gain.gain.value = muted ? 0 : 1;
+  this.innerText = muted ? 'سماع صوتي: مكتوم' : 'سماع صوتي: مفعل';
+};
+
+document.getElementById('recBtn').onclick = function() {
+  if (!recording) { rec.start(); recording = true; this.innerText = 'إيقاف وحفظ التسجيل'; this.style.background = '#d97706'; }
+  else { rec.stop(); recording = false; this.innerText = 'بدء التسجيل'; this.style.background = '#1d4ed8'; }
+};
+
+function setMode(m, el) {
+  document.querySelectorAll('.preset').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const modes = { mask:[8,8,1500], radio:[10,3,6500], cloth:[2,4,1100], walkie:[-10,15,2200] };
+  document.getElementById('bass').value = modes[m][0];
+  document.getElementById('mid').value = modes[m][1];
+  document.getElementById('low').value = modes[m][2];
+  upd();
+}
+
+function upd() {
+  const b = document.getElementById('bass').value, m = document.getElementById('mid').value, l = document.getElementById('low').value;
+  document.getElementById('bVal').innerText = b; document.getElementById('mVal').innerText = m; document.getElementById('lVal').innerText = l;
+  if (bass) { bass.gain.value = b; mid.gain.value = m; low.frequency.value = l; }
+}
+</script>
+</body>
+</html>
