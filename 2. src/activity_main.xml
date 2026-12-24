@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://android.com"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#090d16"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center_horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Aimvox Pro Studio"
+            android:textColor="#3b82f6"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="الحالة: جاهز للتشغيل"
+            android:textColor="#9ca3af"
+            android:textSize="13sp"
+            android:layout_marginBottom="16dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#111827"
+            android:padding="14dp"
+            android:layout_marginBottom="14dp">
+
+            <Button
+                android:id="@+id/btnLive"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="تشغيل الصوت المباشر (سماعة)"
+                android:backgroundTint="#1d4ed8"
+                android:textColor="#ffffff"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <Button
+                android:id="@+id/btnRecord"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:text="بدء تسجيل وحفظ ملف صوتي (WAV)"
+                android:backgroundTint="#16a34a"
+                android:textColor="#ffffff"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <Button
+                android:id="@+id/btnPlayLast"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:text="تشغيل آخر تسجيل محفوظ"
+                android:backgroundTint="#7c3aed"
+                android:textColor="#ffffff"
+                android:enabled="false" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#111827"
+            android:padding="14dp"
+            android:layout_marginBottom="14dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="الأوضاع الصوتية الحقيقية:"
+                android:textColor="#3b82f6"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <RadioGroup
+                android:id="@+id/modeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <RadioButton
+                    android:id="@+id/modeMask"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="قناع غامض (صوت عميق + كتم القماش)"
+                    android:textColor="#f3f4f6"
+                    android:checked="true" />
+
+                <RadioButton
+                    android:id="@+id/modeDeep"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="صوت عملاق / ضخم جداً (Deep Voice)"
+                    android:textColor="#f3f4f6" />
+
+                <RadioButton
+                    android:id="@+id/modeChipmunk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="صوت رفيع / حاد (High Pitch)"
+                    android:textColor="#f3f4f6" />
+
+                <RadioButton
+                    android:id="@+id/modeRobot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="صوت آلي / راديو مشفر (Robot)"
+                    android:textColor="#f3f4f6" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#111827"
+            android:padding="14dp">
+
+            <TextView
+                android:id="@+id/pitchLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="درجة تغيير طبقة الصوت (Pitch): 0.78"
+                android:textColor="#f3f4f6"
+                android:layout_marginBottom="6dp" />
+
+            <SeekBar
+                android:id="@+id/pitchSeek"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:progress="28" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
