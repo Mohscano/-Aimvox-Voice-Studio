@@ -9,9 +9,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Setup Android SDK & Build APK
-        uses: android-actions/setup-android@v3
-      - name: Generate Project & Compile APK
+      - name: Setup Project & Build APK
         run: |
           mkdir -p app/src/main/java/com/aimvox/pro
           mkdir -p app/src/main/res/layout
@@ -20,7 +18,7 @@ jobs:
           cp src/activity_main.xml app/src/main/res/layout/activity_main.xml
           cp src/AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp src/build.gradle app/build.gradle
-          
+
           cat << 'EOF' > settings.gradle
           pluginManagement {
               repositories {
@@ -50,8 +48,7 @@ jobs:
           android.useAndroidX=true
           EOF
 
-          gradle wrapper --gradle-version 8.5
-          ./gradlew assembleDebug
+          gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: Aimvox-Pro-Native-APK
