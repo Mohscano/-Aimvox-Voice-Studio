@@ -19,6 +19,8 @@ jobs:
           cp src/AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp src/build.gradle app/build.gradle
 
+          sed -i 's/package com.aimvox.pro;/package com.aimvox.pro;\nimport be.tarsos.dsp.AudioEvent;\nimport be.tarsos.dsp.PitchShifter;\nimport be.tarsos.dsp.io.TarsosDSPAudioFormat;/g' app/src/main/java/com/aimvox/pro/MainActivity.java
+
           REAL_NS=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$REAL_NS\"|g" app/src/main/AndroidManifest.xml
           sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$REAL_NS\"|g" app/src/main/res/layout/activity_main.xml
