@@ -1,146 +1,376 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://android.com"
+<LinearLayout xmlns:android="http://android.com"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#090d16"
-    android:padding="16dp">
+    android:orientation="vertical"
+    android:background="#0B0F17">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="center_horizontal">
+        android:orientation="horizontal"
+        android:padding="16dp"
+        android:gravity="center_vertical"
+        android:background="#0F1520">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="AIMVOX STUDIO"
+                android:textColor="#10B981"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="استوديو الصوت النقي جاهز"
+                android:textColor="#94A3B8"
+                android:textSize="12sp" />
+        </LinearLayout>
 
         <TextView
+            android:id="@+id/pointsBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Aimvox Pro Studio"
-            android:textColor="#3b82f6"
-            android:textSize="22sp"
+            android:text="100 نقطة"
+            android:textColor="#F59E0B"
             android:textStyle="bold"
-            android:layout_marginBottom="4dp" />
-
-        <TextView
-            android:id="@+id/statusText"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="الحالة: جاهز للتشغيل"
-            android:textColor="#9ca3af"
             android:textSize="13sp"
-            android:layout_marginBottom="16dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#111827"
-            android:padding="14dp"
-            android:layout_marginBottom="14dp">
-
-            <Button
-                android:id="@+id/btnLive"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:text="تشغيل الصوت المباشر (سماعة)"
-                android:backgroundTint="#1d4ed8"
-                android:textColor="#ffffff"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnRecord"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:text="بدء تسجيل وحفظ ملف صوتي (WAV)"
-                android:backgroundTint="#16a34a"
-                android:textColor="#ffffff"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btnPlayLast"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:text="تشغيل آخر تسجيل محفوظ"
-                android:backgroundTint="#7c3aed"
-                android:textColor="#ffffff"
-                android:enabled="false" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#111827"
-            android:padding="14dp"
-            android:layout_marginBottom="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="الأوضاع الصوتية الحقيقية:"
-                android:textColor="#3b82f6"
-                android:textStyle="bold"
-                android:layout_marginBottom="8dp" />
-
-            <RadioGroup
-                android:id="@+id/modeGroup"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <RadioButton
-                    android:id="@+id/modeMask"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="قناع غامض (صوت عميق + كتم القماش)"
-                    android:textColor="#f3f4f6"
-                    android:checked="true" />
-
-                <RadioButton
-                    android:id="@+id/modeDeep"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="صوت عملاق / ضخم جداً (Deep Voice)"
-                    android:textColor="#f3f4f6" />
-
-                <RadioButton
-                    android:id="@+id/modeChipmunk"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="صوت رفيع / حاد (High Pitch)"
-                    android:textColor="#f3f4f6" />
-
-                <RadioButton
-                    android:id="@+id/modeRobot"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="صوت آلي / راديو مشفر (Robot)"
-                    android:textColor="#f3f4f6" />
-            </RadioGroup>
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:background="#111827"
-            android:padding="14dp">
-
-            <TextView
-                android:id="@+id/pitchLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="درجة تغيير طبقة الصوت (Pitch): 0.78"
-                android:textColor="#f3f4f6"
-                android:layout_marginBottom="6dp" />
-
-            <SeekBar
-                android:id="@+id/pitchSeek"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="28" />
-        </LinearLayout>
-
+            android:background="@drawable/card_bg"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp" />
     </LinearLayout>
-</ScrollView>
+
+    <ViewFlipper
+        android:id="@+id/viewFlipper"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <TextView
+                    android:id="@+id/timerText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:textColor="#F8FAFC"
+                    android:textSize="32sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="8dp" />
+
+                <ProgressBar
+                    android:id="@+id/levelMeter"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="220dp"
+                    android:layout_height="8dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#10B981"
+                    android:progressBackgroundTint="#1E293B"
+                    android:layout_marginBottom="18dp" />
+
+                <Button
+                    android:id="@+id/btnRecordCircle"
+                    android:layout_width="130dp"
+                    android:layout_height="130dp"
+                    android:background="@drawable/circle_btn"
+                    android:text="بدء\nالتسجيل"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="14dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center"
+                    android:layout_marginBottom="16dp">
+
+                    <Button
+                        android:id="@+id/btnLive"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:text="بث مباشر"
+                        android:textSize="12sp"
+                        android:backgroundTint="#1E293B"
+                        android:textColor="#10B981"
+                        android:layout_marginEnd="6dp" />
+
+                    <Button
+                        android:id="@+id/btnPlayLast"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:text="تشغيل"
+                        android:textSize="12sp"
+                        android:backgroundTint="#1E293B"
+                        android:textColor="#F8FAFC"
+                        android:enabled="false"
+                        android:layout_marginEnd="6dp" />
+
+                    <Button
+                        android:id="@+id/btnShareLast"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_weight="1"
+                        android:text="مشاركة"
+                        android:textSize="12sp"
+                        android:backgroundTint="#F59E0B"
+                        android:textColor="#0B0F17"
+                        android:textStyle="bold"
+                        android:enabled="false" />
+                </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="اختر الشخصية الصوتية (مرر لليسار):"
+                    android:textColor="#94A3B8"
+                    android:textSize="13sp"
+                    android:layout_marginBottom="8dp" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none"
+                    android:layout_marginBottom="16dp">
+
+                    <LinearLayout
+                        android:id="@+id/presetsRow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button android:id="@+id/p0" android:layout_width="wrap_content" android:layout_height="48dp" android:text="مذيع استوديو" android:backgroundTint="#10B981" android:textColor="#0B0F17" android:textStyle="bold" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p1" android:layout_width="wrap_content" android:layout_height="48dp" android:text="معلّق وثائقي" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p2" android:layout_width="wrap_content" android:layout_height="48dp" android:text="متصل مجهول" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p3" android:layout_width="wrap_content" android:layout_height="48dp" android:text="راديو تكتيكي" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p4" android:layout_width="wrap_content" android:layout_height="48dp" android:text="شرير سينمائي" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p5" android:layout_width="wrap_content" android:layout_height="48dp" android:text="سايبورغ AI" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p6" android:layout_width="wrap_content" android:layout_height="48dp" android:text="فضائي" android:backgroundTint="#131A26" android:textColor="#F8FAFC" android:layout_marginEnd="8dp"/>
+                        <Button android:id="@+id/p7" android:layout_width="wrap_content" android:layout_height="48dp" android:text="صدى الكهف" android:backgroundTint="#131A26" android:textColor="#F8FAFC"/>
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/card_bg"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:id="@+id/pitchLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="طبقة الصوت (Pitch): 0.94"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13sp" />
+                    <SeekBar
+                        android:id="@+id/pitchSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#10B981"
+                        android:thumbTint="#10B981"
+                        android:max="100"
+                        android:progress="44"
+                        android:layout_marginBottom="10dp" />
+
+                    <TextView
+                        android:id="@+id/mixLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="مزج صوتك الحقيقي (Dry/Wet): 75%"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13sp" />
+                    <SeekBar
+                        android:id="@+id/mixSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#F59E0B"
+                        android:thumbTint="#F59E0B"
+                        android:max="100"
+                        android:progress="75"
+                        android:layout_marginBottom="10dp" />
+
+                    <TextView
+                        android:id="@+id/gateLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="قوة عازل الضوضاء (Noise Gate): 30%"
+                        android:textColor="#F8FAFC"
+                        android:textSize="13sp" />
+                    <SeekBar
+                        android:id="@+id/gateSeek"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#10B981"
+                        android:thumbTint="#10B981"
+                        android:max="100"
+                        android:progress="30" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="مكتبة تسجيلاتي المحفوظة (اضغط للتشغيل):"
+                android:textColor="#10B981"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="10dp" />
+
+            <ListView
+                android:id="@+id/recordingsList"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/card_bg"
+                android:padding="8dp" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/card_bg"
+                    android:padding="16dp"
+                    android:layout_marginBottom="14dp">
+
+                    <TextView
+                        android:id="@+id/accountPointsText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="رصيدك الحالي: 100 نقطة مجانية"
+                        android:textColor="#F59E0B"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="10dp" />
+
+                    <Button
+                        android:id="@+id/btnDailyBonus"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:text="احصل على +25 نقطة مجانية الآن"
+                        android:backgroundTint="#10B981"
+                        android:textColor="#0B0F17"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp" />
+
+                    <Button
+                        android:id="@+id/btnUpgradePro"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:text="تفعيل باقة PRO (فتح كل المزايا)"
+                        android:backgroundTint="#F59E0B"
+                        android:textColor="#0B0F17"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/card_bg"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="الأمان وقفل التطبيق برمز PIN:"
+                        android:textColor="#10B981"
+                        android:textSize="15sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp" />
+
+                    <EditText
+                        android:id="@+id/pinInput"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:hint="أدخل رمز من 4 أرقام"
+                        android:inputType="numberPassword"
+                        android:maxLength="4"
+                        android:textColor="#F8FAFC"
+                        android:textColorHint="#64748B"
+                        android:layout_marginBottom="8dp" />
+
+                    <Button
+                        android:id="@+id/btnSavePin"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:text="حفظ وتفعيل القفل"
+                        android:backgroundTint="#1E293B"
+                        android:textColor="#F8FAFC" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </ViewFlipper>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:background="#0F1520">
+
+        <Button
+            android:id="@+id/tabStudio"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="الاستوديو"
+            android:backgroundTint="#10B981"
+            android:textColor="#0B0F17"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/tabLibrary"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="تسجيلاتي"
+            android:backgroundTint="#0F1520"
+            android:textColor="#94A3B8" />
+
+        <Button
+            android:id="@+id/tabAccount"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="الحساب"
+            android:backgroundTint="#0F1520"
+            android:textColor="#94A3B8" />
+    </LinearLayout>
+</LinearLayout>
