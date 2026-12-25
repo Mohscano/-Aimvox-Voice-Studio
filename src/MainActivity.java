@@ -1,7 +1,10 @@
 package com.aimvox.pro;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
@@ -9,68 +12,157 @@ import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
+import android.media.audiofx.NoiseSuppressor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.InputType;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.RadioGroup;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ViewFlipper;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
+import be.tarsos.dsp.AudioEvent;
+import be.tarsos.dsp.PitchShifter;
+import be.tarsos.dsp.io.TarsosDSPAudioFormat;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int SAMPLE_RATE = 22050;
+    private static final int SAMPLE_RATE = 44100;
+    private static final int BUFFER_SIZE = 1024;
+    private static final int OVERLAP = 768;
+
     private boolean isRunning = false;
     private boolean isRecording = false;
-    private float pitchFactor = 0.78f;
-    private int currentMode = 0;
+    private float pitchFactor = 0.94f;
+    private float wetMix = 0.75f;
+    private float noiseGateThreshold = 0.015f;
+    private int currentPreset = 0;
+
     private Uri lastSavedUri = null;
     private File lastSavedFile = null;
+    private final ArrayList<String> savedNames = new ArrayList<>();
+    private final ArrayList<Uri> savedUris = new ArrayList<>();
+    private ArrayAdapter<String> listAdapter;
 
-    private TextView statusText, pitchLabel;
-    private Button btnLive, btnRecord, btnPlayLast;
-    private SeekBar pitchSeek;
+    private TextView statusText, timerText, pointsBadge, accountPointsText, pitchLabel, mixLabel, gateLabel;
+    private ProgressBar levelMeter;
+    private Button btnRecordCircle, btnLive, btnPlayLast, btnShareLast;
+    private SeekBar pitchSeek, mixSeek, gateSeek;
+    private final Button[] presetBtns = new Button[8];
+    private ViewFlipper viewFlipper;
+    private SharedPreferences prefs;
+
+    private final Handler timerHandler = new Handler(Looper.getMainLooper());
+    private int elapsedSeconds = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        statusText = findViewById(R.id.statusText);
-        pitchLabel = findViewById(R.id.pitchLabel);
-        btnLive = findViewById(R.id.btnLive);
-        btnRecord = findViewById(R.id.btnRecord);
-        btnPlayLast = findViewById(R.id.btnPlayLast);
-        pitchSeek = findViewById(R.id.pitchSeek);
-        RadioGroup modeGroup = findViewById(R.id.modeGroup);
+        prefs = getSharedPreferences("AimvoxStudioPrefs", MODE_PRIVATE);
+        checkPinLock();
+
+        initViews();
+        setupPresets();
+        setupNavigation();
+        updatePointsUI();
 
         ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
+    }
 
-        modeGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            if (checkedId == R.id.modeMask) { currentMode = 0; setPitchUI(0.78f); }
-            else if (checkedId == R.id.modeDeep) { currentMode = 1; setPitchUI(0.65f); }
-            else if (checkedId == R.id.modeChipmunk) { currentMode = 2; setPitchUI(1.35f); }
-            else if (checkedId == R.id.modeRobot) { currentMode = 3; setPitchUI(0.88f); }
-        });
+    private void checkPinLock() {
+        String savedPin = prefs.getString("app_pin", "");
+        if (!savedPin.isEmpty()) {
+            EditText input = new EditText(this);
+            input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            new AlertDialog.Builder(this)
+                    .setTitle("تطبيق محمي برمز PIN")
+                    .setMessage("أدخل رمز الأمان لفتح الاستوديو:")
+                    .setView(input)
+                    .setCancelable(false)
+                    .setPositiveButton("دخول", (d, w) -> {
+                        if (!input.getText().toString().equals(savedPin)) {
+                            Toast.makeText(this, "رمز خاطئ!", Toast.LENGTH_SHORT).show();
+                            finish();
+                        }
+                    }).show();
+        }
+    }
+    private void initViews() {
+        statusText = findViewById(R.id.statusText);
+        timerText = findViewById(R.id.timerText);
+        pointsBadge = findViewById(R.id.pointsBadge);
+        accountPointsText = findViewById(R.id.accountPointsText);
+        levelMeter = findViewById(R.id.levelMeter);
+        btnRecordCircle = findViewById(R.id.btnRecordCircle);
+        btnLive = findViewById(R.id.btnLive);
+        btnPlayLast = findViewById(R.id.btnPlayLast);
+        btnShareLast = findViewById(R.id.btnShareLast);
+        pitchLabel = findViewById(R.id.pitchLabel);
+        mixLabel = findViewById(R.id.mixLabel);
+        gateLabel = findViewById(R.id.gateLabel);
+        pitchSeek = findViewById(R.id.pitchSeek);
+        mixSeek = findViewById(R.id.mixSeek);
+        gateSeek = findViewById(R.id.gateSeek);
+        viewFlipper = findViewById(R.id.viewFlipper);
+
+        ListView recordingsList = findViewById(R.id.recordingsList);
+        listAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, savedNames);
+        recordingsList.setAdapter(listAdapter);
+        recordingsList.setOnItemClickListener((parent, view, position, id) -> playUri(savedUris.get(position)));
 
         pitchSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
                 if (fromUser) {
-                    pitchFactor = 0.50f + (progress / 100.0f);
-                    pitchLabel.setText(String.format("درجة تغيير طبقة الصوت (Pitch): %.2f", pitchFactor));
+                    pitchFactor = 0.65f + (p / 140.0f);
+                    pitchLabel.setText(String.format(Locale.US, "طبقة الصوت (Pitch): %.2f", pitchFactor));
                 }
             }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+
+        mixSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
+                wetMix = p / 100.0f;
+                mixLabel.setText("مزج صوتك الحقيقي (Dry/Wet): " + p + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+
+        gateSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
+                noiseGateThreshold = (p / 100.0f) * 0.05f;
+                gateLabel.setText("قوة عازل الضوضاء (Noise Gate): " + p + "%");
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+
+        btnRecordCircle.setOnClickListener(v -> {
+            if (!isRunning) startAudioEngine(true);
+            else stopAudioEngine();
         });
 
         btnLive.setOnClickListener(v -> {
@@ -78,20 +170,75 @@ public class MainActivity extends AppCompatActivity {
             else stopAudioEngine();
         });
 
-        btnRecord.setOnClickListener(v -> {
-            if (!isRunning) startAudioEngine(true);
-            else stopAudioEngine();
+        btnPlayLast.setOnClickListener(v -> playUri(lastSavedUri));
+        btnShareLast.setOnClickListener(v -> shareLastAudio());
+    }
+
+    private void setupPresets() {
+        int[] ids = {R.id.p0, R.id.p1, R.id.p2, R.id.p3, R.id.p4, R.id.p5, R.id.p6, R.id.p7};
+        float[] pitches = {0.94f, 0.88f, 0.82f, 0.96f, 0.75f, 0.86f, 1.18f, 0.92f};
+        int[] mixes = {75, 80, 85, 90, 85, 70, 80, 65};
+
+        for (int i = 0; i < 8; i++) {
+            final int idx = i;
+            presetBtns[i] = findViewById(ids[i]);
+            presetBtns[i].setOnClickListener(v -> {
+                currentPreset = idx;
+                for (int j = 0; j < 8; j++) {
+                    presetBtns[j].setBackgroundColor(j == idx ? 0xFF10B981 : 0xFF131A26);
+                    presetBtns[j].setTextColor(j == idx ? 0xFF0B0F17 : 0xFFF8FAFC);
+                }
+                pitchFactor = pitches[idx];
+                pitchSeek.setProgress((int) ((pitchFactor - 0.65f) * 140));
+                pitchLabel.setText(String.format(Locale.US, "طبقة الصوت (Pitch): %.2f", pitchFactor));
+                mixSeek.setProgress(mixes[idx]);
+            });
+        }
+    }
+
+    private void setupNavigation() {
+        Button t1 = findViewById(R.id.tabStudio);
+        Button t2 = findViewById(R.id.tabLibrary);
+        Button t3 = findViewById(R.id.tabAccount);
+
+        t1.setOnClickListener(v -> { viewFlipper.setDisplayedChild(0); highlightTab(t1, t2, t3); });
+        t2.setOnClickListener(v -> { viewFlipper.setDisplayedChild(1); highlightTab(t2, t1, t3); });
+        t3.setOnClickListener(v -> { viewFlipper.setDisplayedChild(2); highlightTab(t3, t1, t2); });
+
+        findViewById(R.id.btnDailyBonus).setOnClickListener(v -> {
+            int pts = prefs.getInt("user_points", 100) + 25;
+            prefs.edit().putInt("user_points", pts).apply();
+            updatePointsUI();
+            Toast.makeText(this, "تمت إضافة 25 نقطة مجانية!", Toast.LENGTH_SHORT).show();
         });
 
-        btnPlayLast.setOnClickListener(v -> playLastRecording());
+        findViewById(R.id.btnUpgradePro).setOnClickListener(v -> {
+            prefs.edit().putBoolean("is_pro", true).apply();
+            Toast.makeText(this, "تم تفعيل عضوية PRO التجريبية بنجاح!", Toast.LENGTH_LONG).show();
+        });
+
+        findViewById(R.id.btnSavePin).setOnClickListener(v -> {
+            String pin = ((EditText) findViewById(R.id.pinInput)).getText().toString();
+            if (pin.length() == 4) {
+                prefs.edit().putString("app_pin", pin).apply();
+                Toast.makeText(this, "تم تفعيل قفل الأمان بنجاح!", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "أدخل 4 أرقام صحيحة", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
-    private void setPitchUI(float val) {
-        pitchFactor = val;
-        pitchSeek.setProgress((int) ((val - 0.50f) * 100));
-        pitchLabel.setText(String.format("درجة تغيير طبقة الصوت (Pitch): %.2f", pitchFactor));
+    private void highlightTab(Button active, Button o1, Button o2) {
+        active.setBackgroundColor(0xFF10B981); active.setTextColor(0xFF0B0F17);
+        o1.setBackgroundColor(0xFF0F1520); o1.setTextColor(0xFF94A3B8);
+        o2.setBackgroundColor(0xFF0F1520); o2.setTextColor(0xFF94A3B8);
     }
 
+    private void updatePointsUI() {
+        int pts = prefs.getInt("user_points", 100);
+        pointsBadge.setText(pts + " نقطة");
+        accountPointsText.setText("رصيدك الحالي: " + pts + " نقطة مجانية");
+    }
     private void startAudioEngine(boolean recordMode) {
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 101);
@@ -99,54 +246,124 @@ public class MainActivity extends AppCompatActivity {
         }
         isRunning = true;
         isRecording = recordMode;
-        btnLive.setEnabled(!recordMode);
-        btnRecord.setText(recordMode ? "إيقاف وحفظ التسجيل الآن" : "بدء تسجيل وحفظ ملف صوتي (WAV)");
-        btnLive.setText(!recordMode ? "إيقاف الصوت المباشر" : "تشغيل الصوت المباشر (سماعة)");
-        statusText.setText(recordMode ? "الحالة: جاري التسجيل وتغيير الصوت..." : "الحالة: بث مباشر للسماعة...");
+        elapsedSeconds = 0;
+
+        btnRecordCircle.setText(recordMode ? "إيقاف\nوحفظ" : "بدء\nالتسجيل");
+        btnLive.setText(!recordMode ? "إيقاف البث" : "بث مباشر");
+        statusText.setText(recordMode ? "جاري التسجيل بصوت نقي..." : "بث مباشر للسماعة...");
+
+        timerHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (isRunning) {
+                    elapsedSeconds++;
+                    timerText.setText(String.format(Locale.US, "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60));
+                    timerHandler.postDelayed(this, 1000);
+                }
+            }
+        }, 1000);
 
         new Thread(() -> {
-            int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.UNPROCESSED, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 2);
+            int minBuf = Math.max(BUFFER_SIZE * 4, AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT));
+            AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf);
+
+            if (NoiseSuppressor.isAvailable()) {
+                NoiseSuppressor.create(recorder.getAudioSessionId()).setEnabled(true);
+            }
+
             AudioTrack player = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(minBuf * 2)
+                    .setBufferSizeInBytes(minBuf)
                     .build();
 
+            TarsosDSPAudioFormat format = new TarsosDSPAudioFormat(SAMPLE_RATE, 16, 1, true, false);
+            PitchShifter shifter = new PitchShifter(pitchFactor, SAMPLE_RATE, BUFFER_SIZE, OVERLAP);
+
             ByteArrayOutputStream wavData = new ByteArrayOutputStream();
-            short[] inBuf = new short[minBuf];
-            short[] outBuf = new short[minBuf];
-            float lowpassPrev = 0f;
-            double robotPhase = 0.0;
+            short[] inBuf = new short[BUFFER_SIZE];
+            float[] dryBuf = new float[BUFFER_SIZE];
+            float[] wetBuf = new float[BUFFER_SIZE];
+            short[] outBuf = new short[BUFFER_SIZE];
+            float[] echoDelay = new float[8820];
+            int echoIdx = 0;
+            float lpState = 0f, hpState = 0f, prevIn = 0f, lastPitch = pitchFactor;
+            double modPhase = 0.0;
 
             recorder.startRecording();
             if (!recordMode) player.play();
 
             while (isRunning) {
-                int read = recorder.read(inBuf, 0, inBuf.length);
-                if (read > 0) {
-                    for (int i = 0; i < read; i++) {
-                        int srcIdx = (int) (i * pitchFactor) % read;
-                        float sample = inBuf[srcIdx];
+                int read = recorder.read(inBuf, 0, BUFFER_SIZE);
+                if (read == BUFFER_SIZE) {
+                    if (Math.abs(lastPitch - pitchFactor) > 0.01f) {
+                        shifter.setPitchShiftFactor(pitchFactor);
+                        lastPitch = pitchFactor;
+                    }
 
-                        if (currentMode == 0) {
-                            lowpassPrev = lowpassPrev + 0.25f * (sample - lowpassPrev);
-                            sample = lowpassPrev * 1.4f;
-                        } else if (currentMode == 3) {
-                            sample = (float) (sample * Math.sin(robotPhase));
-                            robotPhase += 0.18;
+                    double sumSq = 0;
+                    for (int i = 0; i < BUFFER_SIZE; i++) {
+                        float norm = inBuf[i] / 32768.0f;
+                        sumSq += norm * norm;
+                        dryBuf[i] = norm;
+                        wetBuf[i] = norm;
+                    }
+                    float rms = (float) Math.sqrt(sumSq / BUFFER_SIZE);
+                    int level = Math.min(100, (int) (rms * 450));
+                    runOnUiThread(() -> levelMeter.setProgress(level));
+
+                    if (rms < noiseGateThreshold) {
+                        for (int i = 0; i < BUFFER_SIZE; i++) {
+                            outBuf[i] = 0;
+                            if (recordMode) { wavData.write(0); wavData.write(0); }
+                        }
+                        if (!recordMode) player.write(outBuf, 0, BUFFER_SIZE);
+                        continue;
+                    }
+
+                    AudioEvent event = new AudioEvent(format);
+                    event.setFloatBuffer(wetBuf);
+                    shifter.process(event);
+                    float[] shifted = event.getFloatBuffer();
+
+                    for (int i = 0; i < BUFFER_SIZE; i++) {
+                        float wet = shifted[i];
+
+                        if (currentPreset == 0 || currentPreset == 1) {
+                            lpState = lpState + 0.35f * (wet - lpState);
+                            wet = wet * 0.7f + lpState * 0.5f;
+                        } else if (currentPreset == 2) {
+                            lpState = lpState + 0.24f * (wet - lpState);
+                            wet = lpState * 1.3f;
+                        } else if (currentPreset == 3) {
+                            hpState = 0.80f * (hpState + wet - prevIn);
+                            prevIn = wet;
+                            wet = Math.max(-0.45f, Math.min(0.45f, hpState * 1.8f));
+                        } else if (currentPreset == 5) {
+                            wet = (float) (wet * (0.75 + 0.25 * Math.sin(modPhase)));
+                            modPhase += 0.12;
+                        } else if (currentPreset == 6) {
+                            wet = (float) (wet * Math.cos(modPhase));
+                            modPhase += 0.22;
+                        } else if (currentPreset == 7) {
+                            float delayed = echoDelay[echoIdx];
+                            echoDelay[echoIdx] = wet + delayed * 0.35f;
+                            echoIdx = (echoIdx + 1) % echoDelay.length;
+                            wet = wet + delayed * 0.45f;
                         }
 
-                        if (sample > 32767) sample = 32767;
-                        if (sample < -32768) sample = -32768;
-                        outBuf[i] = (short) sample;
+                        float finalSample = (dryBuf[i] * (1.0f - wetMix)) + (wet * wetMix);
+                        float scaled = finalSample * 32768.0f * 1.2f;
+                        if (scaled > 32767f) scaled = 32767f;
+                        if (scaled < -32768f) scaled = -32768f;
+                        outBuf[i] = (short) scaled;
 
                         if (recordMode) {
                             wavData.write(outBuf[i] & 0xff);
                             wavData.write((outBuf[i] >> 8) & 0xff);
                         }
                     }
-                    if (!recordMode) player.write(outBuf, 0, read);
+                    if (!recordMode) player.write(outBuf, 0, BUFFER_SIZE);
                 }
             }
 
@@ -163,10 +380,10 @@ public class MainActivity extends AppCompatActivity {
     private void stopAudioEngine() {
         isRunning = false;
         isRecording = false;
-        btnLive.setEnabled(true);
-        btnLive.setText("تشغيل الصوت المباشر (سماعة)");
-        btnRecord.setText("بدء تسجيل وحفظ ملف صوتي (WAV)");
-        statusText.setText("الحالة: متوقف");
+        levelMeter.setProgress(0);
+        btnRecordCircle.setText("بدء\nالتسجيل");
+        btnLive.setText("بث مباشر");
+        statusText.setText("متوقف");
     }
 
     private void saveWavToDevice(byte[] pcmData) {
@@ -193,28 +410,42 @@ public class MainActivity extends AppCompatActivity {
                     out.write(header);
                     out.write(pcmData);
                 }
+                lastSavedUri = Uri.fromFile(lastSavedFile);
             }
             runOnUiThread(() -> {
                 btnPlayLast.setEnabled(true);
-                statusText.setText("تم الحفظ في مجلد Music/AimvoxStudio!");
-                Toast.makeText(this, "تم حفظ التسجيل بنجاح في مجلد الموسيقى!", Toast.LENGTH_LONG).show();
+                btnShareLast.setEnabled(true);
+                savedNames.add(0, fileName);
+                savedUris.add(0, lastSavedUri);
+                listAdapter.notifyDataSetChanged();
+                statusText.setText("تم الحفظ بنقاء عالٍ في Music/AimvoxStudio!");
+                Toast.makeText(this, "تم حفظ التسجيل وإضافته لمكتبتك!", Toast.LENGTH_SHORT).show();
             });
         } catch (Exception e) {
             runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
         }
     }
 
-    private void playLastRecording() {
+    private void playUri(Uri uri) {
+        if (uri == null) return;
         try {
             MediaPlayer mp = new MediaPlayer();
-            if (lastSavedUri != null) mp.setDataSource(this, lastSavedUri);
-            else if (lastSavedFile != null) mp.setDataSource(lastSavedFile.getAbsolutePath());
+            mp.setDataSource(this, uri);
             mp.prepare();
             mp.start();
-            Toast.makeText(this, "جاري تشغيل التسجيل المعدّل...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "جاري التشغيل...", Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
-            Toast.makeText(this, "تعذر التشغيل", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تعذر تشغيل الملف", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void shareLastAudio() {
+        if (lastSavedUri == null) return;
+        Intent share = new Intent(Intent.ACTION_SEND);
+        share.setType("audio/wav");
+        share.putExtra(Intent.EXTRA_STREAM, lastSavedUri);
+        share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivity(Intent.createChooser(share, "مشاركة التسجيل الصوتي عبر:"));
     }
 
     private byte[] createWavHeader(int totalAudioLen, int sampleRate, int channels, int bitsPerSample) {
