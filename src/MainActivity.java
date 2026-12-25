@@ -43,15 +43,15 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int SAMPLE_RATE = 44100;
-    private static final int BUFFER_SIZE = 1024;
-    private static final int OVERLAP = 768;
+    private static final int SAMPLE_RATE = 22050;
+    private static final int BUFFER_SIZE = 2048;
+    private static final int OVERLAP = 1536;
 
     private boolean isRunning = false;
     private boolean isRecording = false;
-    private float pitchFactor = 0.94f;
-    private float wetMix = 0.75f;
-    private float noiseGateThreshold = 0.015f;
+    private float pitchFactor = 0.90f;
+    private float wetMix = 0.85f;
+    private float noiseGateThreshold = 0.012f;
     private int currentPreset = 0;
 
     private Uri lastSavedUri = null;
@@ -128,12 +128,14 @@ public class MainActivity extends AppCompatActivity {
         recordingsList.setAdapter(listAdapter);
         recordingsList.setOnItemClickListener((parent, view, position, id) -> playUri(savedUris.get(position)));
 
+        findViewById(R.id.btnClearAll).setOnClickListener(v -> clearAllRecordings());
+
         pitchSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
                 if (fromUser) {
-                    pitchFactor = 0.65f + (p / 140.0f);
-                    pitchLabel.setText(String.format(Locale.US, "طبقة الصوت (Pitch): %.2f", pitchFactor));
+                    pitchFactor = 0.60f + (p / 120.0f);
+                    pitchLabel.setText(String.format(Locale.US, "درجة تغيير النبرة (Pitch): %.2f", pitchFactor));
                 }
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
@@ -144,7 +146,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
                 wetMix = p / 100.0f;
-                mixLabel.setText("مزج صوتك الحقيقي (Dry/Wet): " + p + "%");
+                mixLabel.setText("نسبة التأثير مع صوتك (Mix): " + p + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -153,8 +155,8 @@ public class MainActivity extends AppCompatActivity {
         gateSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int p, boolean fromUser) {
-                noiseGateThreshold = (p / 100.0f) * 0.05f;
-                gateLabel.setText("قوة عازل الضوضاء (Noise Gate): " + p + "%");
+                noiseGateThreshold = (p / 100.0f) * 0.045f;
+                gateLabel.setText("عازل الضوضاء (Noise Gate): " + p + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
@@ -176,8 +178,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupPresets() {
         int[] ids = {R.id.p0, R.id.p1, R.id.p2, R.id.p3, R.id.p4, R.id.p5, R.id.p6, R.id.p7};
-        float[] pitches = {0.94f, 0.88f, 0.82f, 0.96f, 0.75f, 0.86f, 1.18f, 0.92f};
-        int[] mixes = {75, 80, 85, 90, 85, 70, 80, 65};
+        float[] pitches = {0.90f, 0.72f, 0.80f, 0.95f, 1.32f, 0.85f, 0.98f, 0.88f};
+        int[] mixes = {85, 95, 90, 95, 95, 85, 95, 80};
 
         for (int i = 0; i < 8; i++) {
             final int idx = i;
@@ -189,9 +191,11 @@ public class MainActivity extends AppCompatActivity {
                     presetBtns[j].setTextColor(j == idx ? 0xFF0B0F17 : 0xFFF8FAFC);
                 }
                 pitchFactor = pitches[idx];
-                pitchSeek.setProgress((int) ((pitchFactor - 0.65f) * 140));
-                pitchLabel.setText(String.format(Locale.US, "طبقة الصوت (Pitch): %.2f", pitchFactor));
+                pitchSeek.setProgress((int) ((pitchFactor - 0.60f) * 120));
+                pitchLabel.setText(String.format(Locale.US, "درجة تغيير النبرة (Pitch): %.2f", pitchFactor));
                 mixSeek.setProgress(mixes[idx]);
+                wetMix = mixes[idx] / 100.0f;
+                mixLabel.setText("نسبة التأثير مع صوتك (Mix): " + mixes[idx] + "%");
             });
         }
     }
@@ -209,12 +213,12 @@ public class MainActivity extends AppCompatActivity {
             int pts = prefs.getInt("user_points", 100) + 25;
             prefs.edit().putInt("user_points", pts).apply();
             updatePointsUI();
-            Toast.makeText(this, "تمت إضافة 25 نقطة مجانية!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "تمت إضافة +25 نقطة مجانية!", Toast.LENGTH_SHORT).show();
         });
 
         findViewById(R.id.btnUpgradePro).setOnClickListener(v -> {
             prefs.edit().putBoolean("is_pro", true).apply();
-            Toast.makeText(this, "تم تفعيل عضوية PRO التجريبية بنجاح!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "تم تفعيل باقة PRO بنجاح!", Toast.LENGTH_LONG).show();
         });
 
         findViewById(R.id.btnSavePin).setOnClickListener(v -> {
@@ -250,7 +254,7 @@ public class MainActivity extends AppCompatActivity {
 
         btnRecordCircle.setText(recordMode ? "إيقاف\nوحفظ" : "بدء\nالتسجيل");
         btnLive.setText(!recordMode ? "إيقاف البث" : "بث مباشر");
-        statusText.setText(recordMode ? "جاري التسجيل بصوت نقي..." : "بث مباشر للسماعة...");
+        statusText.setText(recordMode ? "جاري التسجيل السريع بدون تقطيع..." : "بث مباشر للسماعة...");
 
         timerHandler.postDelayed(new Runnable() {
             @Override
@@ -264,8 +268,9 @@ public class MainActivity extends AppCompatActivity {
         }, 1000);
 
         new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
             int minBuf = Math.max(BUFFER_SIZE * 4, AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT));
-            AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf);
+            AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 2);
 
             if (NoiseSuppressor.isAvailable()) {
                 NoiseSuppressor.create(recorder.getAudioSessionId()).setEnabled(true);
@@ -274,7 +279,7 @@ public class MainActivity extends AppCompatActivity {
             AudioTrack player = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(SAMPLE_RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(minBuf)
+                    .setBufferSizeInBytes(minBuf * 2)
                     .build();
 
             TarsosDSPAudioFormat format = new TarsosDSPAudioFormat(SAMPLE_RATE, 16, 1, true, false);
@@ -285,7 +290,7 @@ public class MainActivity extends AppCompatActivity {
             float[] dryBuf = new float[BUFFER_SIZE];
             float[] wetBuf = new float[BUFFER_SIZE];
             short[] outBuf = new short[BUFFER_SIZE];
-            float[] echoDelay = new float[8820];
+            float[] echoDelay = new float[4410];
             int echoIdx = 0;
             float lpState = 0f, hpState = 0f, prevIn = 0f, lastPitch = pitchFactor;
             double modPhase = 0.0;
@@ -309,7 +314,7 @@ public class MainActivity extends AppCompatActivity {
                         wetBuf[i] = norm;
                     }
                     float rms = (float) Math.sqrt(sumSq / BUFFER_SIZE);
-                    int level = Math.min(100, (int) (rms * 450));
+                    int level = Math.min(100, (int) (rms * 500));
                     runOnUiThread(() -> levelMeter.setProgress(level));
 
                     if (rms < noiseGateThreshold) {
@@ -329,31 +334,40 @@ public class MainActivity extends AppCompatActivity {
                     for (int i = 0; i < BUFFER_SIZE; i++) {
                         float wet = shifted[i];
 
-                        if (currentPreset == 0 || currentPreset == 1) {
-                            lpState = lpState + 0.35f * (wet - lpState);
-                            wet = wet * 0.7f + lpState * 0.5f;
+                        if (currentPreset == 0) {
+                            lpState = lpState + 0.40f * (wet - lpState);
+                            wet = wet * 0.65f + lpState * 0.65f;
+                        } else if (currentPreset == 1) {
+                            lpState = lpState + 0.30f * (wet - lpState);
+                            wet = lpState * 1.45f;
                         } else if (currentPreset == 2) {
-                            lpState = lpState + 0.24f * (wet - lpState);
-                            wet = lpState * 1.3f;
+                            lpState = lpState + 0.22f * (wet - lpState);
+                            wet = lpState * 1.50f;
                         } else if (currentPreset == 3) {
-                            hpState = 0.80f * (hpState + wet - prevIn);
+                            hpState = 0.78f * (hpState + wet - prevIn);
                             prevIn = wet;
-                            wet = Math.max(-0.45f, Math.min(0.45f, hpState * 1.8f));
+                            wet = Math.max(-0.40f, Math.min(0.40f, hpState * 2.2f));
+                        } else if (currentPreset == 4) {
+                            hpState = 0.88f * (hpState + wet - prevIn);
+                            prevIn = wet;
+                            wet = hpState * 1.3f;
                         } else if (currentPreset == 5) {
-                            wet = (float) (wet * (0.75 + 0.25 * Math.sin(modPhase)));
-                            modPhase += 0.12;
+                            wet = (float) (wet * (0.65 + 0.35 * Math.sin(modPhase)));
+                            modPhase += 0.25;
                         } else if (currentPreset == 6) {
-                            wet = (float) (wet * Math.cos(modPhase));
-                            modPhase += 0.22;
+                            hpState = 0.72f * (hpState + wet - prevIn);
+                            prevIn = wet;
+                            lpState = lpState + 0.28f * (hpState - lpState);
+                            wet = lpState * 1.9f;
                         } else if (currentPreset == 7) {
                             float delayed = echoDelay[echoIdx];
-                            echoDelay[echoIdx] = wet + delayed * 0.35f;
+                            echoDelay[echoIdx] = wet + delayed * 0.42f;
                             echoIdx = (echoIdx + 1) % echoDelay.length;
-                            wet = wet + delayed * 0.45f;
+                            wet = wet + delayed * 0.55f;
                         }
 
                         float finalSample = (dryBuf[i] * (1.0f - wetMix)) + (wet * wetMix);
-                        float scaled = finalSample * 32768.0f * 1.2f;
+                        float scaled = finalSample * 32768.0f * 1.35f;
                         if (scaled > 32767f) scaled = 32767f;
                         if (scaled < -32768f) scaled = -32768f;
                         outBuf[i] = (short) scaled;
@@ -384,6 +398,19 @@ public class MainActivity extends AppCompatActivity {
         btnRecordCircle.setText("بدء\nالتسجيل");
         btnLive.setText("بث مباشر");
         statusText.setText("متوقف");
+    }
+
+    private void clearAllRecordings() {
+        for (Uri u : savedUris) {
+            try { getContentResolver().delete(u, null, null); } catch (Exception ignored) {}
+        }
+        savedNames.clear();
+        savedUris.clear();
+        listAdapter.notifyDataSetChanged();
+        lastSavedUri = null;
+        btnPlayLast.setEnabled(false);
+        btnShareLast.setEnabled(false);
+        Toast.makeText(this, "تم مسح جميع التسجيلات وتفريغ المساحة!", Toast.LENGTH_SHORT).show();
     }
 
     private void saveWavToDevice(byte[] pcmData) {
@@ -418,8 +445,8 @@ public class MainActivity extends AppCompatActivity {
                 savedNames.add(0, fileName);
                 savedUris.add(0, lastSavedUri);
                 listAdapter.notifyDataSetChanged();
-                statusText.setText("تم الحفظ بنقاء عالٍ في Music/AimvoxStudio!");
-                Toast.makeText(this, "تم حفظ التسجيل وإضافته لمكتبتك!", Toast.LENGTH_SHORT).show();
+                statusText.setText("تم الحفظ بنقاء تام في Music/AimvoxStudio!");
+                Toast.makeText(this, "تم حفظ التسجيل بنجاح!", Toast.LENGTH_SHORT).show();
             });
         } catch (Exception e) {
             runOnUiThread(() -> Toast.makeText(this, "خطأ في الحفظ: " + e.getMessage(), Toast.LENGTH_LONG).show());
@@ -445,7 +472,7 @@ public class MainActivity extends AppCompatActivity {
         share.setType("audio/wav");
         share.putExtra(Intent.EXTRA_STREAM, lastSavedUri);
         share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(share, "مشاركة التسجيل الصوتي عبر:"));
+        startActivity(Intent.createChooser(share, "مشاركة التسجيل عبر:"));
     }
 
     private byte[] createWavHeader(int totalAudioLen, int sampleRate, int channels, int bitsPerSample) {
