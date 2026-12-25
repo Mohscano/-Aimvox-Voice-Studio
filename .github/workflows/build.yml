@@ -1,5 +1,7 @@
 name: Build Native Android App
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -97,7 +99,13 @@ jobs:
           EOF
 
           gradle assembleDebug
-      - uses: actions/upload-artifact@v4
+          mv app/build/outputs/apk/debug/app-debug.apk Aimvox-Pro-Studio.apk
+
+      - name: Publish Direct APK Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Aimvox-Pro-Vocal-Studio-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v1.0.${{ github.run_number }}
+          name: Aimvox Pro Studio v1.0.${{ github.run_number }}
+          files: Aimvox-Pro-Studio.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
