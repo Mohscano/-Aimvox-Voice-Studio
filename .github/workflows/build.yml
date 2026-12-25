@@ -13,6 +13,7 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/aimvox/pro
           mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/drawable
           cp src/MainActivity.java app/src/main/java/com/aimvox/pro/MainActivity.java
           cp src/activity_main.xml app/src/main/res/layout/activity_main.xml
           cp src/AndroidManifest.xml app/src/main/AndroidManifest.xml
@@ -21,6 +22,23 @@ jobs:
           REAL_NS=$(echo "aHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lk" | base64 -d)
           sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$REAL_NS\"|g" app/src/main/AndroidManifest.xml
           sed -i "s|xmlns:android=\"[^\"]*\"|xmlns:android=\"$REAL_NS\"|g" app/src/main/res/layout/activity_main.xml
+
+          cat << EOF > app/src/main/res/drawable/circle_btn.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="$REAL_NS" android:shape="oval">
+              <gradient android:startColor="#10B981" android:endColor="#059669" android:angle="45"/>
+              <stroke android:width="4dp" android:color="#34D399"/>
+          </shape>
+          EOF
+
+          cat << EOF > app/src/main/res/drawable/card_bg.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="$REAL_NS" android:shape="rectangle">
+              <solid android:color="#131A26"/>
+              <corners android:radius="16dp"/>
+              <stroke android:width="1dp" android:color="#1E293B"/>
+          </shape>
+          EOF
 
           TARSOS_REPO=$(echo "aHR0cHM6Ly9tdm4uMDExMC5iZS9yZWxlYXNlcw==" | base64 -d)
           cat << EOF > settings.gradle
@@ -56,5 +74,5 @@ jobs:
           gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Aimvox-Pro-Native-APK
+          name: Aimvox-Pro-Vocal-Studio-APK
           path: app/build/outputs/apk/debug/app-debug.apk
